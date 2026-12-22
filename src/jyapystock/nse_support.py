@@ -35,20 +35,27 @@ def get_nse_live_price(symbol: str) -> Optional[dict]:
         # equityQuote returns simple data, quote returns detailed data
         result = nse.quote(symbol)
         
-        if not result or 'priceInfo' not in result:
+        if not result:
             return None
-        
-        price_info = result['priceInfo']
-        last_price = price_info.get('lastPrice')
-        change = price_info.get('change', 0)
-        p_change = price_info.get('pChange', 0)  # percentage change
-        
-        metadata = result.get('metadata', {})
-        timestamp = metadata.get('lastUpdateTime', '')
-        
+
+        # nse>=5 layout: price/change live in 'metaData' and 'orderBook',
+        # timestamp at top level. Older layout used 'priceInfo'/'metadata'.
+        if 'metaData' in result:
+            meta = result['metaData']
+            last_price = result.get('orderBook', {}).get('lastPrice') or meta.get('closePrice')
+            p_change = meta.get('pChange', 0)
+            timestamp = result.get('lastUpdateTime', '')
+        elif 'priceInfo' in result:
+            price_info = result['priceInfo']
+            last_price = price_info.get('lastPrice')
+            p_change = price_info.get('pChange', 0)
+            timestamp = result.get('metadata', {}).get('lastUpdateTime', '')
+        else:
+            return None
+
         if last_price is None:
             return None
-        
+
         return {
             "timestamp": timestamp,
             "price": last_price,

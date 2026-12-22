@@ -2,7 +2,7 @@
 NASDAQ support for jyapystock.
 Provides helper functions to fetch live and historical prices from Nasdaq's public API.
 """
-import requests
+from curl_cffi import requests
 import logging
 from datetime import datetime
 from typing import Optional, Union
@@ -10,6 +10,10 @@ from dateutil.parser import parse
 
 # Standard naming convention for library loggers
 logger = logging.getLogger(__name__)
+
+# Nasdaq's CDN drops clients whose TLS fingerprint isn't a real browser's,
+# so impersonate Chrome (UA/encoding headers are then set by curl_cffi).
+IMPERSONATE = "chrome"
 
 def get_nasdaq_live_price(symbol: str, country: str) -> Optional[dict]:
     """
@@ -22,13 +26,12 @@ def get_nasdaq_live_price(symbol: str, country: str) -> Optional[dict]:
                     'DNT': "1",
                     'Origin': 'https://www.nasdaq.com/',
                     'Sec-Fetch-Mode': 'cors',
-                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0)'
                 }
     url_stocks = f"https://api.nasdaq.com/api/quote/{symbol}/info?assetclass=stocks"
     url_etf = f"https://api.nasdaq.com/api/quote/{symbol}/info?assetclass=etf"
     for url in [url_stocks, url_etf]:
         try:
-            get_response = requests.get(url, headers=headers, timeout=10)
+            get_response = requests.get(url, headers=headers, timeout=10, impersonate=IMPERSONATE)
             if get_response and get_response.status_code == 200:
                 json_data = get_response.json()
                 if 'data' in json_data and json_data['data']:
@@ -91,19 +94,16 @@ def get_nasdaq_historical_prices(symbol: str, start: Union[str, datetime], end: 
 
     headers = {
                 'Content-Type': "application/x-www-form-urlencoded",
-                'User-Agent': "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.3 Safari/605.1.15",
                 'Accept': "application/json, text/plain, */*",
                 'Origin': "https://www.nasdaq.com",
-                'accept-encoding': "gzip, deflate, br",
                 'Accept-Language': 'en-US,en;q=0.9',
-                'Connection': "close",
                 'cache-control': "no-cache",
                 'Referer': 'https://www.nasdaq.com/'
             }
 
     for url in [url_stocks, url_etf]:
         try:
-            get_response = requests.get(url, headers=headers, timeout=10)
+            get_response = requests.get(url, headers=headers, timeout=10, impersonate=IMPERSONATE)
             if get_response and get_response.status_code == 200:
                 json_data = get_response.json()
                 if 'data' in json_data and json_data['data'] and 'tradesTable' in json_data['data']:
