@@ -2275,4 +2275,4 @@ dev = ["flake8", "pytest", "pytest-cov"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.10"
-content-hash = "545b3b011fba00067a7634fdf57bce3be4c9865f1c1ee9e7cfc98aea0864f051"
+content-hash = "c7bca828a3f70ede5985f07935618849a23388dba5e26afdc31fccc7ddc78772"
