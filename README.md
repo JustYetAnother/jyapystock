@@ -20,7 +20,7 @@ A Python library to fetch live and historical prices for Indian, American, and E
 - Indian (NSE/BSE), American (NYSE/NASDAQ), and European (Xetra/Euronext) stocks
 - Multiple data sources: yfinance, NASDAQ, NSE (for India), Alpha Vantage (optional API key)
 - Auto-fallback: tries available sources in order based on country and API key availability
-- Country support: `India`, `USA`, and `Europe` with automatic symbol variant detection (e.g., `.NS`/`.BO` for Indian stocks, `.DE`/`.PA`/`.AS`/`.BR`/`.LS` for European stocks). The bare ticker is never tried as a fallback for India/Europe, since Yahoo would resolve it to the US listing (e.g. `INFY` is the NYSE ADR in USD); if no listing is found on the requested exchange, `None` is returned
+- Country support: `India`, `USA`, and `Europe` with automatic symbol variant detection (e.g., `.NS`/`.BO` for Indian stocks, `.DE`/`.PA`/`.AS`/`.BR`/`.LS` for European stocks)
 
 ## Installation
 
@@ -62,7 +62,7 @@ provider = StockPriceProvider(country="India", source="nse")
 result = provider.get_live_price("SBIN")
 # Returns: {'timestamp': '24-Dec-2025 16:00:00', 'price': 968.85, 'change_percent': -0.31}
 
-# Using yfinance for India (auto-tries .NS and .BO variants; never falls back to a bare US ticker)
+# Using yfinance for India (auto-tries .NS and .BO variants)
 provider = StockPriceProvider(country="India")
 result = provider.get_live_price("RELIANCE")
 ```

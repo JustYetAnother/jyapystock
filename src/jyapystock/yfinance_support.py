@@ -20,33 +20,27 @@ _EUROPE_SUFFIXES = {
 
 
 def get_symbol_variants(symbol: str, country: str, exchange: str | None = None) -> list:
-    """Generate possible symbol variants based on country conventions.
-
-    For India and Europe the bare symbol is deliberately NOT a fallback: on Yahoo a
-    bare ticker means the US listing, so e.g. INFY would silently return the NYSE ADR
-    in USD labelled as an Indian price. Symbols that already carry a suffix or are
-    indices (contain "." or "^") are passed through unchanged.
-    """
+    """Generate possible symbol variants based on country conventions."""
     variants = [symbol]
     if country == "india":
         if "." not in symbol and "^" not in symbol:  # Avoid adding suffixes to indices or already suffixed symbols
             if exchange and exchange == "nse":
-                variants = [f"{symbol}.NS"]
+                variants = [f"{symbol}.NS", symbol]
             elif exchange and exchange == "bse":
-                variants = [f"{symbol}.BO"]
+                variants = [f"{symbol}.BO", symbol]
             else:
-                variants = [f"{symbol}.NS", f"{symbol}.BO"]
+                variants = [f"{symbol}.NS", f"{symbol}.BO", symbol]
     elif country == "usa":
         if "." in symbol:
             variants = [symbol.replace(".", "-"), symbol]
     elif country == "europe":
         if "." not in symbol and "^" not in symbol:  # Avoid adding suffixes to indices or already suffixed symbols
             if exchange and exchange in _EUROPE_SUFFIXES:
-                variants = [f"{symbol}{_EUROPE_SUFFIXES[exchange]}"]
+                variants = [f"{symbol}{_EUROPE_SUFFIXES[exchange]}", symbol]
             else:
                 # No specific exchange given -- try every suffix, same
                 # "try them all" fallback India uses when exchange is unspecified.
-                variants = [f"{symbol}{suf}" for suf in _EUROPE_SUFFIXES.values()]
+                variants = [f"{symbol}{suf}" for suf in _EUROPE_SUFFIXES.values()] + [symbol]
     return variants
 
 
