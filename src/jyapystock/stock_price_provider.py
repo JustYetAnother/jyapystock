@@ -91,7 +91,7 @@ class StockPriceProvider:
         Get the live price for the given symbol.
         :param symbol: Symbol to fetch the live price for
         :type symbol: str
-        :param asset_class: Optional "stocks" or "etf" hint, used only by the NASDAQ source;
+        :param asset_class: Optional "stocks" or "etf" hint (ETNs use "etf"), used only by the NASDAQ source;
                             when None both are tried (last successful class first)
         :type asset_class: str | None
         :return: Returns a dict with 'timestamp', 'price', and 'change_percent' (% change from previous day close),
