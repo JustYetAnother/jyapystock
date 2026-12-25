@@ -86,11 +86,14 @@ class StockPriceProvider:
             return True
         return self.exchange in self.exchange_per_source[src]
         
-    def get_live_price(self, symbol: str) -> Optional[dict]:
+    def get_live_price(self, symbol: str, asset_class: Optional[str] = None) -> Optional[dict]:
         """
         Get the live price for the given symbol.
         :param symbol: Symbol to fetch the live price for
         :type symbol: str
+        :param asset_class: Optional "stocks" or "etf" hint (ETNs use "etf"), used only by the NASDAQ source;
+                            when None both are tried (last successful class first)
+        :type asset_class: str | None
         :return: Returns a dict with 'timestamp', 'price', and 'change_percent' (% change from previous day close),
                  or None if not available.
         :rtype: dict | None
@@ -116,7 +119,7 @@ class StockPriceProvider:
             
             # Try NASDAQ-specific provider for USA symbols
             if (src == "nasdaq" or src == "auto") and self.is_valid_source("nasdaq"):
-                val = get_nasdaq_live_price(symbol, self.country)
+                val = get_nasdaq_live_price(symbol, self.country, asset_class)
                 if val is not None:
                     return val
             
@@ -136,7 +139,8 @@ class StockPriceProvider:
         # No sources returned a price
         return None
 
-    def get_historical_price(self, symbol: str, start: Union[str, datetime], end: Union[str, datetime]) -> Optional[list]:
+    def get_historical_price(self, symbol: str, start: Union[str, datetime], end: Union[str, datetime],
+                             asset_class: Optional[str] = None) -> Optional[list]:
         for src in self.source:
             # yfinance first (respecting country-specific variants)
             if src == "yfinance" or src == "auto":
@@ -158,7 +162,7 @@ class StockPriceProvider:
             
             # NASDAQ historical provider (USA)
             if (src == "nasdaq" or src == "auto") and self.is_valid_source("nasdaq"):
-                val = get_nasdaq_historical_prices(symbol, start, end, self.country)
+                val = get_nasdaq_historical_prices(symbol, start, end, self.country, asset_class)
                 if val is not None:
                     return val
             

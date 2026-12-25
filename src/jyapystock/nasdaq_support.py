@@ -15,9 +15,39 @@ logger = logging.getLogger(__name__)
 # so impersonate Chrome (UA/encoding headers are then set by curl_cffi).
 IMPERSONATE = "chrome"
 
-def get_nasdaq_live_price(symbol: str, country: str) -> Optional[dict]:
+_ASSET_CLASSES = ("stocks", "etf")
+
+# symbol -> asset class that last returned data, so repeat lookups skip the
+# request for the wrong class (e.g. SPY is an ETF; "stocks" would be a wasted call).
+_asset_class_cache: dict = {}
+
+
+def _asset_class_order(symbol: str, asset_class: Optional[str] = None) -> list:
+    """Return the asset classes to try, in order.
+
+    An explicit ``asset_class`` ("stocks" or "etf") is tried alone. Otherwise the
+    class that worked last time for this symbol goes first, then the other one.
+    """
+    if asset_class is not None:
+        if asset_class not in _ASSET_CLASSES:
+            raise ValueError(f"asset_class must be one of {_ASSET_CLASSES} or None, got {asset_class!r}")
+        return [asset_class]
+    cached = _asset_class_cache.get(symbol.upper())
+    if cached:
+        return [cached] + [c for c in _ASSET_CLASSES if c != cached]
+    return list(_ASSET_CLASSES)
+
+
+def _remember_asset_class(symbol: str, asset_class: str) -> None:
+    _asset_class_cache[symbol.upper()] = asset_class
+
+
+def get_nasdaq_live_price(symbol: str, country: str, asset_class: Optional[str] = None) -> Optional[dict]:
     """
     Returns a dict with 'timestamp', 'price', and 'change_percent', or None if not available.
+
+    ``asset_class`` may be "stocks" or "etf" to query only that class; when None both
+    are tried, starting with the class that worked last time for this symbol.
     """
     if country != "usa":
         return None  # NASDAQ support only for USA
@@ -27,9 +57,8 @@ def get_nasdaq_live_price(symbol: str, country: str) -> Optional[dict]:
                     'Origin': 'https://www.nasdaq.com/',
                     'Sec-Fetch-Mode': 'cors',
                 }
-    url_stocks = f"https://api.nasdaq.com/api/quote/{symbol}/info?assetclass=stocks"
-    url_etf = f"https://api.nasdaq.com/api/quote/{symbol}/info?assetclass=etf"
-    for url in [url_stocks, url_etf]:
+    for ac in _asset_class_order(symbol, asset_class):
+        url = f"https://api.nasdaq.com/api/quote/{symbol}/info?assetclass={ac}"
         try:
             get_response = requests.get(url, headers=headers, timeout=10, impersonate=IMPERSONATE)
             if get_response and get_response.status_code == 200:
@@ -44,6 +73,7 @@ def get_nasdaq_live_price(symbol: str, country: str) -> Optional[dict]:
                             # Try to get change percent from secondaryData
                             change_str = sec.get('change', '0')
                             change_percent = float(change_str) if change_str else 0.0
+                            _remember_asset_class(symbol, ac)
                             return {
                                 "timestamp": sec.get('lastTradeTimestamp', ''),
                                 "price": price,
@@ -59,6 +89,7 @@ def get_nasdaq_live_price(symbol: str, country: str) -> Optional[dict]:
                             # Try to get change percent from primaryData
                             change_str = prim.get('change', '0')
                             change_percent = float(change_str) if change_str else 0.0
+                            _remember_asset_class(symbol, ac)
                             return {
                                 "timestamp": prim.get('lastTradeTimestamp', ''),
                                 "price": price,
@@ -73,9 +104,12 @@ def get_nasdaq_live_price(symbol: str, country: str) -> Optional[dict]:
     return None
 
 
-def get_nasdaq_historical_prices(symbol: str, start: Union[str, datetime], end: Union[str, datetime], country: str) -> Optional[list]:
+def get_nasdaq_historical_prices(symbol: str, start: Union[str, datetime], end: Union[str, datetime], country: str, asset_class: Optional[str] = None) -> Optional[list]:
     """
     Returns a list of records with Open/High/Low/Close/Volume or None if not found.
+
+    ``asset_class`` may be "stocks" or "etf" to query only that class; when None both
+    are tried, starting with the class that worked last time for this symbol.
     """
     if country != "usa":
         return None  # NASDAQ support only for USA
@@ -88,10 +122,6 @@ def get_nasdaq_historical_prices(symbol: str, start: Union[str, datetime], end: 
     except Exception:
         # If parsing fails, leave as-is and let later formatting raise if necessary
         pass
-    # Build URLs for stocks and ETFs
-    url_stocks = f"https://api.nasdaq.com/api/quote/{symbol}/historical?assetclass=stocks&fromdate={start.strftime('%Y-%m-%d')}&limit=9999&todate={end.strftime('%Y-%m-%d')}"
-    url_etf = f"https://api.nasdaq.com/api/quote/{symbol}/historical?assetclass=etf&fromdate={start.strftime('%Y-%m-%d')}&limit=9999&todate={end.strftime('%Y-%m-%d')}"
-
     headers = {
                 'Content-Type': "application/x-www-form-urlencoded",
                 'Accept': "application/json, text/plain, */*",
@@ -101,7 +131,9 @@ def get_nasdaq_historical_prices(symbol: str, start: Union[str, datetime], end: 
                 'Referer': 'https://www.nasdaq.com/'
             }
 
-    for url in [url_stocks, url_etf]:
+    for ac in _asset_class_order(symbol, asset_class):
+        url = (f"https://api.nasdaq.com/api/quote/{symbol}/historical?assetclass={ac}"
+               f"&fromdate={start.strftime('%Y-%m-%d')}&limit=9999&todate={end.strftime('%Y-%m-%d')}")
         try:
             get_response = requests.get(url, headers=headers, timeout=10, impersonate=IMPERSONATE)
             if get_response and get_response.status_code == 200:
@@ -138,6 +170,7 @@ def get_nasdaq_historical_prices(symbol: str, start: Union[str, datetime], end: 
                         except Exception:
                             logger.error(f"Error parsing historical price record for {symbol}: {row}")
 
+                    _remember_asset_class(symbol, ac)
                     return records
                 else:
                     logger.error(f"No historical data found for {symbol} from {start} to {end} in NASDAQ API response {json_data}.")
