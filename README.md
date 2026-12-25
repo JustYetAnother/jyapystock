@@ -99,6 +99,11 @@ hist = provider.get_historical_price("AAPL", "2023-01-01", "2023-01-31")
 ```python
 provider = StockPriceProvider(country="USA", source="nasdaq")
 result = provider.get_live_price("AAPL")
+
+# NASDAQ distinguishes stocks from ETFs. By default both are tried (and the class that
+# worked is remembered per symbol); pass asset_class="stocks" or "etf" to skip the guess.
+result = provider.get_live_price("SPY", asset_class="etf")
+hist = provider.get_historical_price("SPY", "2025-12-01", "2025-12-31", asset_class="etf")
 ```
 
 ### Using Alpha Vantage (requires API key)
