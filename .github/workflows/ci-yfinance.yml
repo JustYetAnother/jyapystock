@@ -10,8 +10,6 @@ jobs:
   test:
     name: yfinance tests on Python ${{ matrix.python-version }}
     runs-on: ubuntu-latest
-    # 3.14 and 3.15 are non-blocking: curl_cffi/cffi segfault on this interpreter today (upstream issue, not ours)
-    continue-on-error: ${{ matrix.python-version == 3.14 || matrix.python-version == 3.15 }}
     strategy:
       fail-fast: false
       matrix:
