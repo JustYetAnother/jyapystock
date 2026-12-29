@@ -49,7 +49,7 @@ from jyapystock import StockPriceProvider
 # Using yfinance (default)
 provider = StockPriceProvider(country="USA")
 result = provider.get_live_price("AAPL")
-# Returns: {'timestamp': '2025-12-24T00:00:00-05:00', 'price': 273.81, 'change_percent': 0.53}
+# Returns: {'timestamp': '2025-12-24T00:00:00-05:00', 'price': 273.81, 'change_percent': 0.53, 'source': 'yfinance'}
 ```
 
 ### Indian Stocks with NSE
@@ -60,7 +60,7 @@ from jyapystock import StockPriceProvider
 # Using NSE (National Stock Exchange)
 provider = StockPriceProvider(country="India", source="nse")
 result = provider.get_live_price("SBIN")
-# Returns: {'timestamp': '24-Dec-2025 16:00:00', 'price': 968.85, 'change_percent': -0.31}
+# Returns: {'timestamp': '24-Dec-2025 16:00:00', 'price': 968.85, 'change_percent': -0.31, 'source': 'nse'}
 
 # Using yfinance for India (auto-tries .NS and .BO variants; never falls back to a bare US ticker)
 provider = StockPriceProvider(country="India")
@@ -91,7 +91,7 @@ result = provider.get_live_price("SAP")
 ```python
 # Get historical prices
 hist = provider.get_historical_price("AAPL", "2023-01-01", "2023-01-31")
-# Returns list of records with date/open/high/low/close/volume
+# Returns list of records with date/open/high/low/close/volume/source
 ```
 
 ### Using NASDAQ Provider
@@ -119,7 +119,8 @@ result = provider.get_live_price("AAPL")
 
 ### Multiple Providers with Fallback
 
-You can specify multiple sources as a list. The provider will try them in order until one returns data:
+You can specify multiple sources as a list. The provider will try them in order until one returns data.
+Every result says which source supplied it, in a `source` key (on each record for historical data).
 
 ```python
 # Try NSE first, then fall back to yfinance for Indian stocks
@@ -133,6 +134,17 @@ result = provider.get_live_price("AAPL")
 # Try BSE for historical data, fall back to yfinance
 provider = StockPriceProvider(country="India", source=["bse", "yfinance"])
 hist = provider.get_historical_price("NSDL", "2025-12-01", "2025-12-31")
+```
+
+`"auto"` (the default) tries yfinance, nse, bse, nasdaq, alphavantage, nyse, skipping sources that don't
+apply to the country/exchange. Inside a list it expands in place, so you can set a preferred source and
+keep the rest as fallback:
+
+```python
+# NSE first, then the remaining default sources (yfinance, bse, ...)
+provider = StockPriceProvider(country="India", source=["nse", "auto"])
+result = provider.get_live_price("RELIANCE")
+print(result["source"])  # e.g. 'nse', or whichever source answered
 ```
 
 You can also pass a single provider as a string:
